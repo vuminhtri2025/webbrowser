@@ -1,0 +1,138 @@
+name: Build Android APK
+
+# Cách dùng:
+#   1. Upload file VideoBrowser.zip lên thư mục gốc của repo.
+#   2. Đặt file này tại: .github/workflows/build.yml
+#   3. Mỗi lần push (hoặc bấm "Run workflow") GitHub sẽ giải nén, build và ký APK.
+#   4. Tải APK ở mục Releases (cài trực tiếp trên điện thoại) hoặc ở Artifacts của lần chạy.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: VideoBrowser
+  # Keystore tích hợp sẵn (định dạng JKS, mã hóa base64). Luôn dùng đúng keystore này
+  # để mọi bản build đều cùng chữ ký => cài đè (cập nhật) được app cũ trên điện thoại.
+  KEYSTORE_PASSWORD: 'VideoBrowser@2026'
+  KEY_ALIAS: 'videobrowser'
+  KEY_PASSWORD: 'VideoBrowser@2026'
+  KEYSTORE_BASE64: '/u3+7QAAAAIAAAABAAAAAQAMdmlkZW9icm93c2VyAAABokkBsvoAAAUAMIIE/DAMBgorBgEEASoCEQEBBIIE6qD4DRNK7th4sFByAAeNdsKUvAFf5oLOlfKDB6ZGHFbgS1diyJoOILYFETkf9eZ2x98ENo04exYWKagF9hRNMM56AfL5WxY4I70gRYVAkzCaP4cx2gI1sks6IsJ49umplEL5MbKOdDOUEdk6K9vVS+k7aqbyr1eA1KI9Cmn4oRngeBEXIhBDFFfArC22GV1HyzxoqBgiiwz68M/8BrhTPnUchTo2fJiT3VQhiRtYaW9DOQ5sLJY+Z8SH21DvyMPE5t7HGLm8hq+1s1JOOv7h/dAFlQfv4UPPIwPwvei2Z8cD21jsHvlZo5zJcqNI/zIqtunUhV1K4Kj84tJoDPLFS4DJ9K7AC+RMegduro15mF7rcEXlKuvZw50kj5jG+pcEYYGg9sYwyvGlLGR5OqL7MCb0jWg5WfCtkY5IbBa6lrucKzUr+ja9AF2ippKYOoGE2ioqtSRiF05eHe+Rri3QxxjcnyZL6LKbcfBjDpnq2ZULWQfQ8n2OoHI/nssQpNHOwFFiDM12m82iLkDy0HPqYydYEIjW4AZUj4ocknOYsJk2sOHuAl9DLzV6NMZH4QUsObenLprL6VsQjYInv3nphxptMbiQ/j23BtB6pcy+QuIKDjlkc/6sETUVWX0W65KUNRgNhXRIMFfFV9gCINKnuvfLUq2FyyHLqLBw07SMrDizjtuuQLgul7ImYfxg3Vj4ESnsWWgKjDZ2a0hr3thClcFdb8AxMGV102HRZPp3+9hXob75gFA1jDhuVoTx2zbiDT58Cj22VFXYRy7ivZLhNierS/siup1K+VRVaqxNydLyv0PA6Nc/kp82U+D+SkKMqhs+VO6Bh0oz88uvrOCj+aSSh0A81AE/jUlHbdSKF1e/l1Atje9UCpCNUSzIOmj9CQA30ZpfzUXifAfP/QLAaysf7bNctsl0n9TgZLoQoH8C/UvGardOtzBpHP3wGKiZ4ePanObJutSArkvEBDK1y6fthnIuIXOUJApn5n16wgQOAtpwY3Gs8HDKWQL9Te9pWUuHcOOM5te0+g7oa7HQtzv6S0RNkQsuvgh6zvSKLxhBDnesx8j/c9p5yKnOQRaRjmlskEXHmPANfc8UtK5Xn0JDHx3Tu8IzzCQt9rgclKQ+JOQqsUBrELzEXTE4ed6jUU7uqcCSceHKpYrTfftV+iTYfKp6t8mw0fc5e00/CC8yg/Eit8ypY+wzq7ZT0VZhW1m1DgLf/1PvXw0zj9P2TzZumFwi2HtvRSVCGb4rjuAjICZhuPhl4qrIEpjGnGkQabuwf922qQeR3xRxqmMn7zM3ZpLxplkfbEZfDy44/BpuXIBBzPq34kxoQz2q/E97FpzzAvo9aMamMSCcHKiSNP0FVw1UbF7zUWaUQxJ5GAOFwqo1qbFbqoc0NxXO89WS7z7jCDVqgRTmaCs8F7V/k/+of0e6ITFiPbqVbpP60XD/MsSD3eoJlIEs45+/3YasRbrXzkLgYpdVETuN0xFmjzvmEX1+kxUb3ADAX08KOx0LoRs11kuWigdb3Mh2TZBcv/cbr9Uw/sx/7kKJ03OgZBBywUcV1mQVMuKuwkEq/JqmZ0CZBpExnf4oApch4TamK+KhhskgznkRAOs/D2mNDlLfFqn0kLS1JSeA5hzt/S2N08GSD8yA752GFmThA7rh8sgXBSYeRfIkv84AAAABAAVYLjUwOQAAA4EwggN9MIICZaADAgECAggTvJYq0dv6JjANBgkqhkiG9w0BAQwFADBsMQswCQYDVQQGEwJWTjEOMAwGA1UECBMFSGFub2kxDjAMBgNVBAcTBUhhbm9pMRUwEwYDVQQKEwxWaWRlb0Jyb3dzZXIxDzANBgNVBAsTBk1vYmlsZTEVMBMGA1UEAxMMVmlkZW9Ccm93c2VyMCAXDTI2MTIwNjAxMzkzN1oYDzIxMjYxMTEyMDEzOTM3WjBsMQswCQYDVQQGEwJWTjEOMAwGA1UECBMFSGFub2kxDjAMBgNVBAcTBUhhbm9pMRUwEwYDVQQKEwxWaWRlb0Jyb3dzZXIxDzANBgNVBAsTBk1vYmlsZTEVMBMGA1UEAxMMVmlkZW9Ccm93c2VyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyZuKIzVeO+VABl18LplOrnQ7/D249pMJrpFNw5Btz2SgMlVjYxqbAU+7d76DQNsbFLFbf+mjkV7wVJRInQq0XdrHgLZnBf6UYwoyc+POdy87tPSfp+7ZDkblK/XOqZ36p26/xOCa3PVFmgBBFmTgOy5eUGlufYW7Y+/BGkWvgEsd5iq82mwKujhb2rCqHLE4VF0PdjM8DdMpuC/K5J25s57C0vuHjpVKnk48w1CbywHEsJjsH8/+f6AwdgKVc4gF03z4fQ5IujcqTWGcQ89rR75tl1eAED1mEoAPj8ERc3SdYZocp2tBG0aCgkWJLWcK8JUHJnYdWv3s5xxNWdsXKQIDAQABoyEwHzAdBgNVHQ4EFgQUS1F4IydjPnVY0r9MfmfEub77x1YwDQYJKoZIhvcNAQEMBQADggEBACDtB73zrvNaQX74SMhnF4+W8YMStvW4HGIj7LibrorkODT8+r8FTPSvm+L616c2gGzB864OtrBe2Qid9pby5s1zfj9rptLnuF3O3wLMZBTCEj98ha+n7GRb0pgsWlXBtNCgfKbMnfvxRsJyAYy7ItAodO8PEIdFeolwrHH02L4zXxfilct5swQiKbcZvvYgJhajDZO8hqH5nGDjfsAnbW7sUK5wqRftX6Ss08Ef3/OnGaFHCEQ9drXV1WhMUoW/+OqD1XgtRRNVP9P3TUBiTdWhedGuI/KFG5Q3qcK2hMnaRvCl9iQzX+uKJ6i2F0EMRaxQne1Hp3ls+cxPzrKi1BdJguF9wdpZZ0XlCqXF1B34QoWqAw=='
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip source code
+        run: |
+          set -e
+          ZIP_FILE=""
+          if [ -f "VideoBrowser.zip" ]; then
+            ZIP_FILE="VideoBrowser.zip"
+          else
+            ZIP_FILE=$(find . -maxdepth 2 -type f -iname '*.zip' -not -path './.git/*' | head -n 1)
+          fi
+
+          rm -rf _src
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Giai nen: $ZIP_FILE"
+            mkdir _src
+            unzip -q -o "$ZIP_FILE" -d _src
+            SEARCH_DIR=_src
+          else
+            echo "Khong thay file .zip, dung ma nguon da giai nen san trong repo"
+            SEARCH_DIR=.
+          fi
+
+          SETTINGS=$(find "$SEARCH_DIR" -maxdepth 3 -name 'settings.gradle.kts' -not -path '*/__MACOSX/*' | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            SETTINGS=$(find "$SEARCH_DIR" -maxdepth 3 -name 'settings.gradle' -not -path '*/__MACOSX/*' | head -n 1)
+          fi
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::Khong tim thay settings.gradle(.kts) trong ma nguon"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(cd "$(dirname "$SETTINGS")" && pwd)
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Thu muc du an: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Restore keystore
+        run: |
+          set -e
+          KS="$PROJECT_DIR/app/keystore/release.jks"
+          mkdir -p "$(dirname "$KS")"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          echo "Keystore: $KS ($(stat -c %s "$KS") bytes)"
+          keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -iE "keystore type|SHA-256|SHA256" || true
+
+      - name: Build release APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Collect and verify APK
+        run: |
+          set -e
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/release" -name '*.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::Khong tim thay file APK sau khi build"
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          OUT="$GITHUB_WORKSPACE/output/${APP_NAME}-1.0.${GITHUB_RUN_NUMBER}.apk"
+          cp "$APK" "$OUT"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$OUT"
+          ls -lh "$GITHUB_WORKSPACE/output"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-apk
+          path: output/*.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ env.APP_NAME }} 1.0.${{ github.run_number }}
+          body: |
+            Ban build tu dong so ${{ github.run_number }}.
+            Tai file .apk ben duoi va cai truc tiep tren dien thoai Android.
+            Cac ban build deu dung chung keystore nen cai de len ban cu duoc.
+          files: output/*.apk
+          make_latest: true
