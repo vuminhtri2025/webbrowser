@@ -117,7 +117,28 @@ jobs:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace assembleRelease
+          set -o pipefail
+          gradle --no-daemon --console=plain assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Show build errors
+        if: failure()
+        run: |
+          {
+            echo '## Loi build (rut gon)'
+            echo '```'
+            grep -E '^e: |error:|AAPT|Execution failed|What went wrong' "$GITHUB_WORKSPACE/build.log" | head -n 60 || true
+            echo '---'
+            grep -A 10 'What went wrong' "$GITHUB_WORKSPACE/build.log" | head -n 40 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Collect and verify APK
         run: |
